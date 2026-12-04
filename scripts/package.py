@@ -17,6 +17,6 @@ with zipfile.ZipFile(source,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=6
                 archive.write(path,"QuickTransfer/"+str(path.relative_to(ROOT)))
     for path in (ROOT/"windows").rglob("*"):
         if path.is_file() and not any(p in path.parts for p in ["packages-feed","obj","bin"]):archive.write(path,"QuickTransfer/"+str(path.relative_to(ROOT)))
-    for name in ["core/Cargo.toml","core/Cargo.lock","QuickTransfer.slnx","README.txt","THIRD_PARTY_NOTICES.txt","vendor/localsend/LICENSE"]:
+    for name in ["core/Cargo.toml","core/Cargo.lock","QuickTransfer.slnx","README.md","THIRD_PARTY_NOTICES.txt","vendor/localsend/LICENSE"]:
         archive.write(ROOT/name,"QuickTransfer/"+name)
 print("Mac、iPhone 与源码包已生成")
