@@ -57,7 +57,7 @@ enum MediaAssetExporter {
     }
 
     private nonisolated static func preferredVideoResource(from resources: [PHAssetResource]) -> PHAssetResource? {
-        let order: [PHAssetResourceType] = [.fullSizeVideo, .video, .alternateVideo]
+        let order: [PHAssetResourceType] = [.fullSizeVideo, .video]
         for type in order {
             if let matched = resources.first(where: { $0.type == type }) {
                 return matched
@@ -197,16 +197,30 @@ enum MediaAssetExporter {
             baseName = "VID_\(UUID().uuidString.prefix(8))"
         }
         let destination = dir.appendingPathComponent("\(baseName).\(fallbackExt)")
+        if #available(iOS 18.0, *) {
+            do {
+                try await exporter.export(to: destination, as: outputType)
+                return destination
+            } catch {
+                try? FileManager.default.removeItem(at: dir)
+                throw error
+            }
+        }
         exporter.outputURL = destination
         exporter.outputFileType = outputType
+        final class ExportSessionBox: @unchecked Sendable {
+            let session: AVAssetExportSession
+            init(_ session: AVAssetExportSession) { self.session = session }
+        }
+        let box = ExportSessionBox(exporter)
         return try await withCheckedThrowingContinuation { continuation in
-            exporter.exportAsynchronously {
-                switch exporter.status {
+            box.session.exportAsynchronously {
+                switch box.session.status {
                 case .completed:
                     continuation.resume(returning: destination)
                 case .failed:
                     try? FileManager.default.removeItem(at: dir)
-                    continuation.resume(throwing: exporter.error ?? CocoaError(.fileWriteUnknown))
+                    continuation.resume(throwing: box.session.error ?? CocoaError(.fileWriteUnknown))
                 case .cancelled:
                     try? FileManager.default.removeItem(at: dir)
                     continuation.resume(throwing: CancellationError())

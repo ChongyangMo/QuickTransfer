@@ -1,0 +1,16 @@
+{
+  "user": "chongyang",
+  "hosts": [
+    "192.168.50.2",
+    "chongyang2.local"
+  ],
+  "identity_file": "~/.ssh/macmini_ed25519",
+  "remote_dir": "/Users/chongyang/Mac_Project/QuickTransfer",
+  "mac_install_app": "/Users/chongyang/Applications/QuickTransfer.app",
+  "ios_device": "00008150-000215CC0E78401C",
+  "ios_bundle_id": "com.chongyang.quicktransfer.ios",
+  "configuration": "Release",
+  "known_peers_path": "~/AppData/Local/QuickTransfer/known.json",
+  "launch_mac": true,
+  "launch_ios": true
+}
