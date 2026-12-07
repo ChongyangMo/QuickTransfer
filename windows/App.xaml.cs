@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Linq;
-using System.Threading;
 using System.Windows;
 using QuickTransfer.Services;
 using QuickTransfer.ViewModels;
@@ -10,28 +8,28 @@ namespace QuickTransfer;
 
 public partial class App : Application
 {
-    private Mutex? instance;
-    private EventWaitHandle? activate;
-    private RegisteredWaitHandle? activationWait;
+    private SingleInstanceManager? singleInstance;
     private TransferCore? core;
     private DesktopIntegration? desktop;
     private MainViewModel? model;
-    private bool ownsInstance;
     public bool Exiting { get; private set; }
 
     protected override void OnStartup(StartupEventArgs args)
     {
         base.OnStartup(args);
-        instance = new Mutex(true, @"Local\com.chongyang.quicktransfer.client", out ownsInstance);
-        if (!ownsInstance)
-        {
-            if (EventWaitHandle.TryOpenExisting(@"Local\com.chongyang.quicktransfer.activate", out var existing))
-            { using (existing) existing.Set(); }
-            Shutdown();
-            return;
-        }
         try
         {
+            singleInstance = new SingleInstanceManager();
+            singleInstance.AcquireAndReplaceExisting(
+                onActivate: () =>
+                {
+                    if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(() => desktop?.Show());
+                },
+                onTerminateRequested: () =>
+                {
+                    if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(Quit);
+                });
+
             ThemeManager.Initialize();
             var settings = new SettingsStore();
             core = new TransferCore();
@@ -41,11 +39,6 @@ public partial class App : Application
             var window = new MainWindow(model);
             MainWindow = window;
             desktop = new DesktopIntegration(window, Quit);
-            activate = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\com.chongyang.quicktransfer.activate");
-            activationWait = ThreadPool.RegisterWaitForSingleObject(activate, (_, _) =>
-            {
-                if (!Dispatcher.HasShutdownStarted) Dispatcher.BeginInvoke(() => desktop?.Show());
-            }, null, Timeout.Infinite, false);
             if (!args.Args.Contains("--background")) window.Show();
             core.Start(settings, Dispatcher);
             _ = model.LoadReceivedAsync();
@@ -78,11 +71,9 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs args)
     {
-        activationWait?.Unregister(null);
-        activate?.Dispose();
         ThemeManager.Dispose();
-        if (ownsInstance) instance?.ReleaseMutex();
-        instance?.Dispose();
+        singleInstance?.Dispose();
+        singleInstance = null;
         base.OnExit(args);
     }
 }

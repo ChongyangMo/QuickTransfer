@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using QuickTransfer.Models;
@@ -158,14 +161,61 @@ public sealed class SettingsStore
     {
         lock (sync)
         {
+            var listenPort = ResolveAvailablePort(Port);
             var config = (JsonObject)Values.DeepClone();
             config["root"] = Root;
             config["alias"] = Alias;
-            config["port"] = Port;
+            config["port"] = listenPort;
             config["model"] = "Windows";
             config["mobile"] = false;
             config["multicast"] = true;
             return config.ToJsonString();
+        }
+    }
+
+    private static int ResolveAvailablePort(int preferredPort)
+    {
+        if (IsTcpPortAvailable(preferredPort)) return preferredPort;
+
+        for (var offset = 1; offset <= 100; offset++)
+        {
+            var candidate = preferredPort + offset;
+            if (candidate > 65535) break;
+            if (IsTcpPortAvailable(candidate))
+            {
+                Trace.WriteLine($"默认端口 {preferredPort} 不可用，已自动切换为端口 {candidate}");
+                return candidate;
+            }
+        }
+
+        try
+        {
+            using var listener = new TcpListener(IPAddress.Any, 0);
+            listener.Start();
+            var fallback = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+            Trace.WriteLine($"默认端口 {preferredPort} 不可用，已自动切换为系统分配端口 {fallback}");
+            return fallback;
+        }
+        catch
+        {
+            return preferredPort;
+        }
+    }
+
+    private static bool IsTcpPortAvailable(int port)
+    {
+        if (port is < 1 or > 65535) return false;
+        try
+        {
+            using var listener = new TcpListener(IPAddress.Any, port);
+            listener.Start();
+            listener.Stop();
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 }

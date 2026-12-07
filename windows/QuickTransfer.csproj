@@ -11,6 +11,7 @@
     <Version>0.2.1</Version>
     <PlatformTarget>x64</PlatformTarget>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <ApplicationIcon>Assets/quicktransfer.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
@@ -18,4 +19,7 @@
     <Resource Include="Assets/quicktransfer.ico" />
     <Content Include="../core/target/release/quicktransfer.dll" Link="quicktransfer.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <Target Name="StopRunningQuickTransfer" BeforeTargets="BeforeBuild;BeforeRebuild;BeforeClean">
+    <Exec Command="taskkill /F /IM QuickTransfer.Desktop.exe /IM QuickTransfer.exe &gt;nul 2&gt;&amp;1 &amp; exit /b 0" IgnoreExitCode="true" />
+  </Target>
 </Project>

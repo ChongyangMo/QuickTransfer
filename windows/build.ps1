@@ -9,6 +9,11 @@ if(-not $SkipCore){
 }
 $output=Join-Path $taskRoot 'build\windows\x64\Release'
 $staging=Join-Path $taskRoot ('build\windows\x64\publish-'+[Guid]::NewGuid().ToString('N'))
+Get-Process -Name QuickTransfer,QuickTransfer.Desktop -ErrorAction SilentlyContinue | ForEach-Object {
+    $client=$_
+    Stop-Process -Id $client.Id -Force -ErrorAction SilentlyContinue
+    [void]$client.WaitForExit(10000)
+}
 Write-Host '编译 WPF 客户端'
 & $buildConfig.dotnet publish (Join-Path $PSScriptRoot 'QuickTransfer.csproj') -c Release -r win-x64 --self-contained true -o $staging --nologo -v minimal
 if($LASTEXITCODE -ne 0){throw 'WPF 客户端编译失败'}
@@ -20,11 +25,9 @@ foreach($target in @($output,$staging)){
     if(-not [IO.Path]::GetFullPath($target).StartsWith($workspacePrefix,[StringComparison]::OrdinalIgnoreCase)){throw '构建目录不在当前工程内'}
 }
 Get-Process -Name QuickTransfer,QuickTransfer.Desktop -ErrorAction SilentlyContinue | ForEach-Object {
-    if($_.Path -and [IO.Path]::GetDirectoryName($_.Path) -eq $output){
-        $client=$_
-        Stop-Process -Id $client.Id -Force
-        [void]$client.WaitForExit(10000)
-    }
+    $client=$_
+    Stop-Process -Id $client.Id -Force -ErrorAction SilentlyContinue
+    [void]$client.WaitForExit(10000)
 }
 if(Test-Path -LiteralPath $output){
     $archive=Join-Path $taskRoot ('build\archive\Windows-'+(Get-Date -Format 'yyyyMMdd-HHmmss')+'-'+[Guid]::NewGuid().ToString('N').Substring(0,6))
