@@ -68,7 +68,7 @@ internal static class VideoMediaService
             }
             finally
             {
-                Marshal.ReleaseComObject(store);
+                Marshal.FinalReleaseComObject(store);
             }
         }
         catch (Exception error)
@@ -124,7 +124,8 @@ internal static class VideoMediaService
         }
         finally
         {
-            Marshal.ReleaseComObject(factory);
+            Marshal.FinalReleaseComObject(factory);
+            CoFreeUnusedLibraries();
         }
     }
 
@@ -230,6 +231,9 @@ internal static class VideoMediaService
 
     [DllImport("ole32.dll")]
     private static extern int PropVariantClear(ref PropVariant value);
+
+    [DllImport("ole32.dll")]
+    private static extern void CoFreeUnusedLibraries();
 
     [DllImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

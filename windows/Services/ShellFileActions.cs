@@ -45,45 +45,90 @@ internal static class ShellFileActions
             .Select(Path.GetFullPath)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(File.Exists)
-            .Select(RequireFile)
+            .Select(TryResolveFile)
             .ToArray();
         if (resolved.Length == 0) return Task.CompletedTask;
 
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var worker = new Thread(() =>
         {
-            var multiPath = string.Join('\0', resolved) + "\0";
-            var fromPtr = Marshal.StringToHGlobalUni(multiPath);
             try
             {
-                var operation = new ShFileOpStruct
+                var (result, aborted) = ExecuteRecycleDelete(hwnd, resolved);
+                if (!aborted && IsSharingError(result))
                 {
-                    Owner = hwnd,
-                    Func = 0x0003, // FO_DELETE
-                    From = fromPtr,
-                    Flags = 0x0004 | 0x0010 | 0x0040 | 0x0400 // FOF_SILENT | FOF_NOCONFIRMATION | FOF_ALLOWUNDO | FOF_NOERRORUI
-                };
-                var result = SHFileOperation(ref operation);
-                if (result != 0)
-                    completion.SetException(new IOException($"删除文件失败（错误码 0x{result:X}），文件可能正在被占用"));
-                else if (operation.AnyOperationsAborted != 0)
+                    Thread.Sleep(150);
+                    (result, aborted) = ExecuteRecycleDelete(hwnd, resolved);
+                }
+                if (!aborted && IsSharingError(result))
+                {
+                    var (released, _) = FileLockResolver.ReleaseMediaLocks(resolved);
+                    if (released)
+                    {
+                        for (var attempt = 0; attempt < 5 && IsSharingError(result) && !aborted; attempt++)
+                        {
+                            Thread.Sleep(200);
+                            (result, aborted) = ExecuteRecycleDelete(hwnd, resolved);
+                        }
+                    }
+                }
+
+                if (aborted)
+                {
                     completion.SetException(new OperationCanceledException("已取消删除"));
+                }
+                else if (result != 0)
+                {
+                    var lockers = FileLockResolver.DescribeLockers(resolved);
+                    var message = lockers.Length > 0
+                        ? $"删除文件失败：文件正被“{string.Join("、", lockers)}”占用，请关闭后重试"
+                        : $"删除文件失败（错误码 0x{result:X}），文件可能正在被占用";
+                    completion.SetException(new IOException(message));
+                }
                 else
+                {
                     completion.SetResult();
+                }
             }
             catch (Exception error)
             {
                 completion.SetException(error);
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(fromPtr);
             }
         })
         { IsBackground = true };
         worker.SetApartmentState(ApartmentState.STA);
         worker.Start();
         return completion.Task;
+    }
+
+    private static bool IsSharingError(int result) => result is 0x20 or 0x78 or 0x402;
+
+    private static (int Result, bool Aborted) ExecuteRecycleDelete(IntPtr hwnd, string[] resolved)
+    {
+        var multiPath = string.Join('\0', resolved) + "\0";
+        var fromPtr = Marshal.StringToHGlobalUni(multiPath);
+        try
+        {
+            var operation = new ShFileOpStruct
+            {
+                Owner = hwnd,
+                Func = 0x0003, // FO_DELETE
+                From = fromPtr,
+                Flags = 0x0004 | 0x0010 | 0x0040 | 0x0400 // FOF_SILENT | FOF_NOCONFIRMATION | FOF_ALLOWUNDO | FOF_NOERRORUI
+            };
+            var result = SHFileOperation(ref operation);
+            return (result, operation.AnyOperationsAborted != 0);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(fromPtr);
+        }
+    }
+
+    private static string TryResolveFile(string path)
+    {
+        try { return RequireFile(path); }
+        catch (IOException) { return Path.GetFullPath(path); }
     }
 
     private static string RequireFile(string path)
