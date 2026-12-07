@@ -17,6 +17,7 @@ public sealed class SettingsDialog : Window
     private readonly TextBox directoryField;
     private readonly ComboBox heicSelect;
     private readonly CheckBox groupCheck;
+    private readonly CheckBox autoStartCheck;
     private readonly Slider retentionSlider;
     private readonly TextBlock retentionValue;
     private readonly (int Days, Button Button)[] presetButtons;
@@ -28,6 +29,7 @@ public sealed class SettingsDialog : Window
     public string ReceiveDirectory => directoryField.Text;
     public HeicReceiveFormat HeicReceiveFormat => (HeicReceiveFormat)heicSelect.SelectedIndex;
     public bool GroupGalleryByTime => groupCheck.IsChecked == true;
+    public bool LaunchAtStartup => autoStartCheck.IsChecked == true;
     public int CacheRetentionDays => Math.Clamp((int)Math.Round(retentionSlider.Value), 1, 365);
 
     public SettingsDialog(MainWindow owner)
@@ -124,6 +126,14 @@ public sealed class SettingsDialog : Window
             Margin = new Thickness(0, 14, 0, 2)
         };
         generalContent.Children.Add(groupCheck);
+
+        autoStartCheck = new CheckBox
+        {
+            Content = "开机自动启动",
+            IsChecked = AutoStartService.IsEnabled(),
+            Margin = new Thickness(0, 10, 0, 2)
+        };
+        generalContent.Children.Add(autoStartCheck);
         body.Children.Add(CreateCard(generalContent));
 
         // Card 2: 手动添加设备

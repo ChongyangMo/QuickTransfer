@@ -23,6 +23,7 @@ public sealed class SettingsStore
     public string ReceiveDirectory => Values["receiveDirectory"]?.GetValue<string>() is { Length: > 0 } directory
         ? directory : ReceiveDirectories.DefaultDirectory;
     public bool GroupGalleryByTime => Values["galleryGroupByTime"]?.GetValue<bool>() ?? true;
+    public bool LaunchAtStartup => Values["launchAtStartup"]?.GetValue<bool>() ?? AutoStartService.IsEnabled();
     public int CacheRetentionDays => Math.Clamp(Values["cacheRetentionDays"]?.GetValue<int>() ?? 7, 1, 365);
     public string LastPeerId => Values["lastPeerId"]?.GetValue<string>() ?? "";
     public HeicReceiveFormat HeicReceiveFormat => Values["heicReceiveFormat"]?.GetValue<string>() switch
@@ -65,7 +66,8 @@ public sealed class SettingsStore
         HeicReceiveFormat heicReceiveFormat,
         string? receiveDirectory = null,
         bool? groupGalleryByTime = null,
-        int? cacheRetentionDays = null)
+        int? cacheRetentionDays = null,
+        bool? launchAtStartup = null)
     {
         lock (sync)
         {
@@ -82,6 +84,7 @@ public sealed class SettingsStore
             };
             if (groupGalleryByTime.HasValue) next["galleryGroupByTime"] = groupGalleryByTime.Value;
             if (cacheRetentionDays.HasValue) next["cacheRetentionDays"] = Math.Clamp(cacheRetentionDays.Value, 1, 365);
+            if (launchAtStartup.HasValue) next["launchAtStartup"] = launchAtStartup.Value;
             SaveValues(next);
         }
     }

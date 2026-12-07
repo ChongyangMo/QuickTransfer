@@ -20,11 +20,16 @@ public partial class MainWindow
             var format = dialog.HeicReceiveFormat;
             var destination = dialog.ReceiveDirectory;
             var groupByTime = dialog.GroupGalleryByTime;
+            var launchAtStartup = dialog.LaunchAtStartup;
             var retentionDays = dialog.CacheRetentionDays;
             var restart = name.Trim() != Model.Settings.Alias;
             var groupingChanged = groupByTime != Model.Settings.GroupGalleryByTime;
             var retentionChanged = retentionDays != Model.Settings.CacheRetentionDays;
-            await Task.Run(() => Model.Settings.Save(name, port, format, destination, groupByTime, retentionDays));
+            await Task.Run(() =>
+            {
+                Services.AutoStartService.SetEnabled(launchAtStartup);
+                Model.Settings.Save(name, port, format, destination, groupByTime, retentionDays, launchAtStartup);
+            });
             Model.Status = "";
             if (groupingChanged) Model.NotifyGalleryGroupingChanged();
             if (retentionChanged) _ = Model.CleanExpiredOutboxAsync();

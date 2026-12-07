@@ -10,6 +10,7 @@ final class MacAppDelegate:NSObject,NSApplicationDelegate {
     private var window:NSWindow?
     func applicationDidFinishLaunching(_ notification:Notification) {
         Self.current=self
+        AutoStartManager.syncIfEnabled()
         TransferService.shared.start()
         var type=EventTypeSpec(eventClass:OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
         let status=InstallEventHandler(GetApplicationEventTarget(),{ _,_,_ in

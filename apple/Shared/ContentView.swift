@@ -728,6 +728,9 @@ struct SettingsView:View {
     @State private var initialAlias = ""
     @State private var initialPort: UInt16 = 53317
     @State private var lastSliderHapticBucket = -1
+    #if os(macOS)
+    @State private var launchAtStartup = false
+    #endif
     private let presetDays = [3, 7, 30, 365]
 
     private var retentionDaysBinding: Binding<Double> {
@@ -759,6 +762,17 @@ struct SettingsView:View {
                         TextField("例如：我的 iPhone",text:$service.settings.alias)
                             .multilineTextAlignment(.trailing)
                     }
+                    #if os(macOS)
+                    Toggle("开机自动启动", isOn: $launchAtStartup)
+                        .onChange(of: launchAtStartup) { _, enabled in
+                            do {
+                                try AutoStartManager.setEnabled(enabled)
+                            } catch {
+                                service.error = "设置开机自启动失败：\(error.localizedDescription)"
+                                launchAtStartup = AutoStartManager.isEnabled
+                            }
+                        }
+                    #endif
                     Button {
                         Haptics.shared.play(.tap)
                         showManualAdd = true
@@ -864,6 +878,9 @@ struct SettingsView:View {
                 initialAlias = service.settings.alias
                 initialPort = service.settings.port
                 lastSliderHapticBucket = service.settings.cacheRetentionDays / 5
+                #if os(macOS)
+                launchAtStartup = AutoStartManager.isEnabled
+                #endif
                 service.refreshCacheStats()
             }
         }.frame(minWidth:340,minHeight:360)

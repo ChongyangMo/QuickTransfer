@@ -31,6 +31,7 @@ public partial class App : Application
                 });
 
             ThemeManager.Initialize();
+            AutoStartService.SyncIfEnabled();
             var settings = new SettingsStore();
             core = new TransferCore();
             model = new MainViewModel(core, settings);
