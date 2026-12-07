@@ -4,12 +4,16 @@ using QuickTransfer.Infrastructure;
 
 namespace QuickTransfer.Models;
 
-public sealed class Attachment(string path, long size, double aspectRatio = 1, bool isImage = false) : ObservableObject
+public sealed class Attachment(string path, long size, double aspectRatio = 1, bool isImage = false, bool isVideo = false, string durationText = "") : ObservableObject
 {
     public string Path { get; } = path;
     public string Name => System.IO.Path.GetFileName(Path);
-    public string Detail => FormatSize(size);
+    public string DurationText { get; } = durationText;
+    public bool HasDuration => DurationText.Length > 0;
+    public string Detail => HasDuration ? $"{DurationText} · {FormatSize(size)}" : FormatSize(size);
     public bool IsImage { get; } = isImage;
+    public bool IsVideo { get; } = isVideo;
+    public bool IsMedia => IsImage || IsVideo;
     public double AspectRatio { get; } = Math.Clamp(aspectRatio, .64, 1.8);
     private ImageSource? thumbnail;
     private bool isPinned;

@@ -282,14 +282,15 @@ final class TransferService: ObservableObject {
             var orderedResults: [Int: URL] = [:]
             await withTaskGroup(of: (Int, PhotoImportResult).self) { group in
                 var nextIndex = 0
-                let concurrentLimit = min(4, assets.count)
+                let hasVideo = assets.contains { $0.mediaType == .video }
+                let concurrentLimit = min(hasVideo ? 2 : 4, assets.count)
                 for _ in 0..<concurrentLimit {
                     let index = nextIndex
                     let asset = assets[index]
                     nextIndex += 1
                     group.addTask {
                         do {
-                            let url = try await PhotoAssetExporter.exportOriginal(asset, root: root)
+                            let url = try await MediaAssetExporter.exportOriginal(asset, root: root)
                             return (index, .success(url))
                         } catch {
                             return (index, .failure(error.localizedDescription))
@@ -307,7 +308,7 @@ final class TransferService: ObservableObject {
                         }
                     case .failure(let message):
                         hadFailure = true
-                        self.error = "读取照片失败：\(message)"
+                        self.error = "读取相册失败：\(message)"
                     }
                     if nextIndex < assets.count {
                         let next = nextIndex
@@ -315,7 +316,7 @@ final class TransferService: ObservableObject {
                         nextIndex += 1
                         group.addTask {
                             do {
-                                let url = try await PhotoAssetExporter.exportOriginal(asset, root: root)
+                                let url = try await MediaAssetExporter.exportOriginal(asset, root: root)
                                 return (next, .success(url))
                             } catch {
                                 return (next, .failure(error.localizedDescription))
@@ -358,7 +359,7 @@ final class TransferService: ObservableObject {
                         self.attachments.append(url)
                     case .failure(let message):
                         hadFailure = true
-                        self.error = "读取照片失败：\(message)"
+                        self.error = "读取相册失败：\(message)"
                     }
                     if nextIndex < items.count {
                         let item = items[nextIndex]
@@ -391,16 +392,31 @@ final class TransferService: ObservableObject {
     private nonisolated static func importPhoto(_ item: PhotosPickerItem, root: URL, canUsePhotoKit: Bool) async -> PhotoImportResult {
         if canUsePhotoKit, let id = item.itemIdentifier {
             if let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject {
-                if let url = try? await PhotoAssetExporter.exportOriginal(asset, root: root) {
+                if let url = try? await MediaAssetExporter.exportOriginal(asset, root: root) {
                     return .success(url)
                 }
             }
         }
+        let isVideoItem = item.supportedContentTypes.contains {
+            $0.conforms(to: .movie) || $0.conforms(to: .audiovisualContent)
+        }
         do {
-            guard let photo = try await item.loadTransferable(type: ImportedPhoto.self) else {
-                return .failure("照片内容不可用")
+            if isVideoItem {
+                if let video = try await item.loadTransferable(type: ImportedVideo.self) {
+                    return .success(video.url)
+                }
+                if let photo = try await item.loadTransferable(type: ImportedPhoto.self) {
+                    return .success(photo.url)
+                }
+            } else {
+                if let photo = try await item.loadTransferable(type: ImportedPhoto.self) {
+                    return .success(photo.url)
+                }
+                if let video = try await item.loadTransferable(type: ImportedVideo.self) {
+                    return .success(video.url)
+                }
             }
-            return .success(photo.url)
+            return .failure("所选内容不可用")
         } catch {
             return .failure(error.localizedDescription)
         }

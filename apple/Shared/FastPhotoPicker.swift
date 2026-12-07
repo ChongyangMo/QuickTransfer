@@ -81,7 +81,12 @@ final class FastPhotoStore: NSObject, ObservableObject, PHPhotoLibraryChangeObse
     private func reloadAssets() {
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
-        let result = PHAsset.fetchAssets(with: .image, options: options)
+        options.predicate = NSPredicate(
+            format: "mediaType == %d || mediaType == %d",
+            PHAssetMediaType.image.rawValue,
+            PHAssetMediaType.video.rawValue
+        )
+        let result = PHAsset.fetchAssets(with: options)
         applyFetchResult(result)
     }
 
@@ -139,7 +144,7 @@ struct FastPhotoPickerSheet: View {
                             limitedAccessBanner
                         }
                         if store.assets.isEmpty {
-                            ContentUnavailableView("暂无照片", systemImage: "photo.on.rectangle.angled")
+                            ContentUnavailableView("暂无照片或视频", systemImage: "photo.on.rectangle.angled")
                         } else {
                             DragSelectPhotoGrid(
                                 assets: store.assets,
@@ -164,9 +169,9 @@ struct FastPhotoPickerSheet: View {
                         Image(systemName: "photo.badge.exclamationmark")
                             .font(.system(size: 40))
                             .foregroundStyle(.secondary)
-                        Text("开启相册权限后可极速直发原图")
+                        Text("开启相册权限后可极速直发原图与视频")
                             .font(.headline)
-                        Text("允许快传访问照片后，无需等待系统导出，拍完即可直接发送原图。")
+                        Text("允许快传访问相册后，无需等待系统导出，即可直接发送原图与原视频。")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -188,7 +193,7 @@ struct FastPhotoPickerSheet: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
-            .navigationTitle("选择原图")
+            .navigationTitle("照片与视频")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -217,7 +222,7 @@ struct FastPhotoPickerSheet: View {
 
     private var limitedAccessBanner: some View {
         HStack(spacing: 8) {
-            Text("当前仅允许访问部分照片")
+            Text("当前仅允许访问部分照片与视频")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
@@ -602,6 +607,7 @@ private final class PhotoAssetCell: UICollectionViewCell {
     private let imageView = UIImageView()
     private let dimView = UIView()
     private let badgeLabel = UILabel()
+    private let durationLabel = UILabel()
     private weak var store: FastPhotoStore?
     private var representedAssetID: String?
     private var requestID: PHImageRequestID = PHInvalidImageRequestID
@@ -630,6 +636,16 @@ private final class PhotoAssetCell: UICollectionViewCell {
         badgeLabel.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(badgeLabel)
 
+        durationLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
+        durationLabel.textAlignment = .center
+        durationLabel.textColor = .white
+        durationLabel.backgroundColor = UIColor.black.withAlphaComponent(0.58)
+        durationLabel.layer.cornerRadius = 4
+        durationLabel.layer.masksToBounds = true
+        durationLabel.isHidden = true
+        durationLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(durationLabel)
+
         NSLayoutConstraint.activate([
             imageView.topAnchor.constraint(equalTo: contentView.topAnchor),
             imageView.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
@@ -645,6 +661,9 @@ private final class PhotoAssetCell: UICollectionViewCell {
             badgeLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -5),
             badgeLabel.widthAnchor.constraint(equalToConstant: 22),
             badgeLabel.heightAnchor.constraint(equalToConstant: 22),
+
+            durationLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -4),
+            durationLabel.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -4),
         ])
     }
 
@@ -660,6 +679,8 @@ private final class PhotoAssetCell: UICollectionViewCell {
         }
         representedAssetID = nil
         imageView.image = nil
+        durationLabel.isHidden = true
+        durationLabel.text = nil
         updateSelection(order: nil)
     }
 
@@ -667,6 +688,13 @@ private final class PhotoAssetCell: UICollectionViewCell {
         self.store = store
         let id = asset.localIdentifier
         updateSelection(order: selectionOrder)
+        if asset.mediaType == .video {
+            durationLabel.text = " \(Self.formatDuration(asset.duration)) "
+            durationLabel.isHidden = false
+        } else {
+            durationLabel.isHidden = true
+            durationLabel.text = nil
+        }
 
         if representedAssetID == id, imageView.image != nil {
             return
@@ -688,6 +716,17 @@ private final class PhotoAssetCell: UICollectionViewCell {
         }
     }
 
+    private static func formatDuration(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds.rounded()))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let secs = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, secs)
+        }
+        return String(format: "%d:%02d", minutes, secs)
+    }
+
     func updateSelection(order: Int?) {
         if let order {
             dimView.isHidden = false
@@ -703,115 +742,4 @@ private final class PhotoAssetCell: UICollectionViewCell {
     }
 }
 
-enum PhotoAssetExporter {
-    nonisolated static func exportOriginal(_ asset: PHAsset, root: URL) async throws -> URL {
-        let resources = PHAssetResource.assetResources(for: asset)
-        if let resource = preferredImageResource(from: resources) {
-            do {
-                return try await writeResource(resource, root: root)
-            } catch {
-                // 极端情况下（刚按快门资源尚未就绪）回退到 PHImageManager 原始数据流
-                return try await exportViaImageManager(asset, preferredName: resourceFilename(resource), root: root)
-            }
-        }
-        return try await exportViaImageManager(asset, preferredName: nil, root: root)
-    }
-
-    private nonisolated static func preferredImageResource(from resources: [PHAssetResource]) -> PHAssetResource? {
-        let order: [PHAssetResourceType] = [.fullSizePhoto, .photo, .alternatePhoto, .photoProxy]
-        for type in order {
-            if let matched = resources.first(where: { $0.type == type }) {
-                return matched
-            }
-        }
-        return resources.first
-    }
-
-    private nonisolated static func writeResource(_ resource: PHAssetResource, root: URL) async throws -> URL {
-        let dir = root.appendingPathComponent("outbox").appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let destination = dir.appendingPathComponent(resourceFilename(resource))
-        try? FileManager.default.removeItem(at: destination)
-        let options = PHAssetResourceRequestOptions()
-        options.isNetworkAccessAllowed = true
-        return try await withCheckedThrowingContinuation { continuation in
-            PHAssetResourceManager.default().writeData(for: resource, toFile: destination, options: options) { error in
-                if let error {
-                    try? FileManager.default.removeItem(at: dir)
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume(returning: destination)
-                }
-            }
-        }
-    }
-
-    private nonisolated static func exportViaImageManager(_ asset: PHAsset, preferredName: String?, root: URL) async throws -> URL {
-        let options = PHImageRequestOptions()
-        options.version = .current
-        options.deliveryMode = .highQualityFormat
-        options.isNetworkAccessAllowed = true
-        let (data, dataUTI): (Data, String?) = try await withCheckedThrowingContinuation { continuation in
-            let lock = NSLock()
-            var resumed = false
-            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, uti, _, info in
-                lock.lock()
-                if resumed {
-                    lock.unlock()
-                    return
-                }
-                resumed = true
-                lock.unlock()
-                if let error = info?[PHImageErrorKey] as? Error {
-                    continuation.resume(throwing: error)
-                    return
-                }
-                guard let data, !data.isEmpty else {
-                    continuation.resume(throwing: CocoaError(.fileReadUnknown))
-                    return
-                }
-                continuation.resume(returning: (data, uti))
-            }
-        }
-        let dir = root.appendingPathComponent("outbox").appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let name: String
-        if let preferredName, !preferredName.isEmpty {
-            name = preferredName
-        } else {
-            let ext = dataUTI.flatMap { UTType($0)?.preferredFilenameExtension } ?? "heic"
-            name = "IMG_\(UUID().uuidString.prefix(8)).\(ext)"
-        }
-        let destination = dir.appendingPathComponent(name)
-        do {
-            try data.write(to: destination, options: .atomic)
-            return destination
-        } catch {
-            try? FileManager.default.removeItem(at: dir)
-            throw error
-        }
-    }
-
-    private nonisolated static func resourceContentType(_ resource: PHAssetResource) -> UTType? {
-        if #available(iOS 26, *) {
-            return resource.contentType
-        }
-        return UTType(resource.uniformTypeIdentifier)
-    }
-
-    private nonisolated static func resourceFilename(_ resource: PHAssetResource) -> String {
-        let raw: String
-        if #available(iOS 27, *) {
-            raw = resource.filename ?? ""
-        } else {
-            raw = resource.originalFilename
-        }
-        let cleaned = URL(fileURLWithPath: raw).lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !cleaned.isEmpty, cleaned != ".", cleaned != "/" {
-            return cleaned
-        }
-        let ext = resourceContentType(resource)?.preferredFilenameExtension ?? "heic"
-        return "IMG_\(UUID().uuidString.prefix(8)).\(ext)"
-    }
-}
 #endif

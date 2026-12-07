@@ -18,14 +18,34 @@
   <UserControl.Resources>
     <DataTemplate x:Key="GalleryFileContent">
       <Grid ClipToBounds="True" Background="{DynamicResource CardBrush}">
-        <TextBlock Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="28"
-                   Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="28"
+                   Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
+          <TextBlock.Style>
+            <Style TargetType="TextBlock">
+              <Setter Property="Text" Value="&#xE8A5;" />
+              <Style.Triggers>
+                <DataTrigger Binding="{Binding IsVideo}" Value="True"><Setter Property="Text" Value="&#xE714;" /></DataTrigger>
+              </Style.Triggers>
+            </Style>
+          </TextBlock.Style>
+        </TextBlock>
         <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" Visibility="{Binding HasThumbnail, Converter={StaticResource BoolVisibility}}" />
+        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" Padding="6,2" CornerRadius="6"
+                Background="#99000000" IsHitTestVisible="False"
+                Visibility="{Binding IsVideo, Converter={StaticResource BoolVisibility}}">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="9.5"
+                       Foreground="White" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding DurationText}" Foreground="White" FontSize="11" FontWeight="Medium"
+                       Margin="4,0,0,0" VerticalAlignment="Center"
+                       Visibility="{Binding HasDuration, Converter={StaticResource BoolVisibility}}" />
+          </StackPanel>
+        </Border>
         <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="1" CornerRadius="10" Padding="12,10">
           <Border.Style>
             <Style TargetType="Border"><Setter Property="Visibility" Value="Visible" />
-              <Style.Triggers><DataTrigger Binding="{Binding IsImage}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
+              <Style.Triggers><DataTrigger Binding="{Binding IsMedia}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers>
             </Style>
           </Border.Style>
           <Grid>
@@ -47,9 +67,37 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="36" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
         <Grid Width="36" Height="36" VerticalAlignment="Center" Background="{DynamicResource PageBrush}">
           <Grid.Clip><RectangleGeometry Rect="0,0,36,36" RadiusX="6" RadiusY="6" /></Grid.Clip>
-          <TextBlock Text="&#xE8A5;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22"
-                     Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+          <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="22"
+                     Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Text" Value="&#xE8A5;" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsVideo}" Value="True"><Setter Property="Text" Value="&#xE714;" /></DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
           <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" Visibility="{Binding HasThumbnail, Converter={StaticResource BoolVisibility}}" />
+          <Border Width="16" Height="16" CornerRadius="8" Background="#99000000"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+            <Border.Style>
+              <Style TargetType="Border">
+                <Setter Property="Visibility" Value="Collapsed" />
+                <Style.Triggers>
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding IsVideo}" Value="True" />
+                      <Condition Binding="{Binding HasThumbnail}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Visibility" Value="Visible" />
+                  </MultiDataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <TextBlock Text="&#xE768;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="8"
+                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="1,0,0,0" />
+          </Border>
         </Grid>
         <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
           <TextBlock Text="{Binding Name}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" />

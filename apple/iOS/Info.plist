@@ -6,14 +6,14 @@
 	<string>zh-Hans</string>
 	<key>CFBundleDisplayName</key>
 	<string>快传</string>
-	<key>CFBundleLocalizations</key>
-	<array>
-		<string>zh-Hans</string>
-	</array>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
 	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>QuickTransfer</string>
 	<key>CFBundlePackageType</key>
@@ -31,9 +31,9 @@
 		<string>_quicktransfer._tcp.</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>发现附近设备并直接传输照片和文字。</string>
+	<string>发现附近设备并直接传输照片、视频、文件和文字。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>访问相册以快速选择并直接发送原图照片。</string>
+	<string>访问相册以快速选择并直接发送原图与视频。</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

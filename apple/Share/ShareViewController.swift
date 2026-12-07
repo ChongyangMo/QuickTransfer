@@ -29,8 +29,11 @@ final class ShareViewController:UIViewController {
         guard !providers.isEmpty else { service.error="没有可以发送的内容";return }
         let group=DispatchGroup()
         for provider in providers {
-            if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
-                guard let type=provider.registeredTypeIdentifiers.first(where:{UTType($0)?.conforms(to:.data)==true && $0 != UTType.plainText.identifier}) else { service.error="不支持此文件类型";return }
+            if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) || provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                let preferredType = provider.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .movie) == true })
+                    ?? provider.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .image) == true })
+                    ?? provider.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .data) == true && $0 != UTType.plainText.identifier })
+                guard let type = preferredType else { service.error="不支持此文件类型";return }
                 group.enter()
                 provider.loadFileRepresentation(forTypeIdentifier:type) { url,error in
                     do {

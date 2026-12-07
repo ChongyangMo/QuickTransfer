@@ -15,6 +15,8 @@ public sealed class FileService
     public static bool IsImage(string path) => Path.GetExtension(path).ToLowerInvariant() is
         ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif" or ".webp" or ".tif" or ".tiff" or ".heic" or ".heif";
 
+    public static bool IsVideo(string path) => VideoMediaService.IsVideo(path);
+
     public Task<Attachment[]> ReadFilesAsync(IEnumerable<string> paths) => Task.Run(() =>
         paths.Select(Path.GetFullPath).Distinct(StringComparer.OrdinalIgnoreCase).Select(path =>
         {
@@ -34,7 +36,9 @@ public sealed class FileService
     private static Attachment ReadAttachment(FileInfo file)
     {
         var image = IsImage(file.FullName);
+        var video = !image && IsVideo(file.FullName);
         double ratio = 1;
+        var durationText = "";
         if (image)
         {
             try
@@ -49,7 +53,13 @@ public sealed class FileService
                 System.Diagnostics.Trace.WriteLine("读取图片尺寸失败：" + error.Message);
             }
         }
-        return new Attachment(file.FullName, file.Length, ratio, image);
+        else if (video)
+        {
+            var metadata = VideoMediaService.ReadMetadata(file.FullName);
+            ratio = metadata.AspectRatio;
+            durationText = VideoMediaService.FormatDuration(metadata.Duration);
+        }
+        return new Attachment(file.FullName, file.Length, ratio, image, video, durationText);
     }
 
     public async Task<BitmapSource?> LoadImageAsync(string path, int pixels = 640)
@@ -74,11 +84,24 @@ public sealed class FileService
         finally { imageWorkers.Release(); }
     }
 
+    public async Task<BitmapSource?> LoadVideoThumbnailAsync(string path, int pixels = 640)
+    {
+        if (!IsVideo(path)) return null;
+        await imageWorkers.WaitAsync();
+        try { return await VideoMediaService.LoadThumbnailAsync(path, pixels); }
+        finally { imageWorkers.Release(); }
+    }
+
     public async Task LoadThumbnailAsync(Attachment file)
     {
         if (file.ThumbnailRequested) return;
         file.ThumbnailRequested = true;
-        try { file.Thumbnail = await LoadImageAsync(file.Path); }
+        try
+        {
+            file.Thumbnail = file.IsImage
+                ? await LoadImageAsync(file.Path)
+                : file.IsVideo ? await LoadVideoThumbnailAsync(file.Path) : null;
+        }
         catch (Exception error) when (error is IOException or NotSupportedException or ArgumentException or InvalidOperationException or FileFormatException)
         {
             // 无可用解码器时保留文件图标，原文件仍可发送和打开。

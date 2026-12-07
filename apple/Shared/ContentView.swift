@@ -172,7 +172,7 @@ struct ContentView: View {
             .frame(minWidth:320,minHeight:260)
         }
         .quickLookPreview($service.preview)
-        .onDrop(of:[UTType.fileURL,UTType.image],isTargeted:nil) { service.importDropped($0) }
+        .onDrop(of:[UTType.fileURL,UTType.image,UTType.movie],isTargeted:nil) { service.importDropped($0) }
         .overlay(alignment:.bottom) {
             if let toast = service.toast {
                 HStack(spacing:8) {
@@ -219,7 +219,7 @@ struct ContentView: View {
             .presentationContentInteraction(.scrolls)
             .presentationBackgroundInteraction(.enabled(upThrough:.fraction(0.64)))
         }
-        .photosPicker(isPresented:$showSystemPhotoPicker,selection:$photos,maxSelectionCount:100,matching:.images,preferredItemEncoding:.current,photoLibrary:.shared())
+        .photosPicker(isPresented:$showSystemPhotoPicker,selection:$photos,maxSelectionCount:100,matching:.any(of:[.images,.videos]),preferredItemEncoding:.current,photoLibrary:.shared())
         .onChange(of:photos) { _,items in
             guard !items.isEmpty else { return }
             photos=[]
@@ -397,7 +397,7 @@ struct ContentView: View {
             if service.importingPhotos {
                 HStack(spacing:8) {
                     ProgressView().controlSize(.small)
-                    Text(service.pendingAutoSend ? "正在准备原图，完成后自动发送…" : "正在读取原图（剩余 \(max(1, service.importingPhotoCount)) 张）…")
+                    Text(service.pendingAutoSend ? "正在准备文件，完成后自动发送…" : "正在读取相册（剩余 \(max(1, service.importingPhotoCount)) 项）…")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -408,7 +408,7 @@ struct ContentView: View {
                 #if os(iOS)
                 if !shareMode {
                     Button { Haptics.shared.play(.expand); showFastPhotoPicker = true } label: {
-                        Label("照片",systemImage:"photo")
+                        Label("相册",systemImage:"photo.on.rectangle")
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(.primary)
                             .padding(.horizontal,14)
@@ -969,6 +969,24 @@ struct ImportedPhoto: Transferable {
             let url=try TransferService.copyToOutbox(file.file,root:container.appendingPathComponent("Library/Application Support/QuickTransfer"))
             return ImportedPhoto(url:url)
         }
+    }
+}
+
+struct ImportedVideo: Transferable {
+    let url:URL
+    static var transferRepresentation:some TransferRepresentation {
+        FileRepresentation(importedContentType:.movie) { file in
+            try Self.copyToGroupOutbox(file.file)
+        }
+        FileRepresentation(importedContentType:.audiovisualContent) { file in
+            try Self.copyToGroupOutbox(file.file)
+        }
+    }
+
+    private static func copyToGroupOutbox(_ source: URL) throws -> ImportedVideo {
+        guard let container=FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:TransferService.group) else { throw CocoaError(.fileNoSuchFile) }
+        let url=try TransferService.copyToOutbox(source,root:container.appendingPathComponent("Library/Application Support/QuickTransfer"))
+        return ImportedVideo(url:url)
     }
 }
 #endif
