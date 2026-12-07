@@ -15,7 +15,7 @@ Get-Process -Name QuickTransfer,QuickTransfer.Desktop -ErrorAction SilentlyConti
     [void]$client.WaitForExit(10000)
 }
 Write-Host '编译 WPF 客户端'
-& $buildConfig.dotnet publish (Join-Path $PSScriptRoot 'QuickTransfer.csproj') -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $staging --nologo -v minimal
+& $buildConfig.dotnet publish (Join-Path $PSScriptRoot 'QuickTransfer.csproj') -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:IncludeAllContentForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $staging --nologo -v minimal
 if($LASTEXITCODE -ne 0){throw 'WPF 客户端编译失败'}
 Move-Item -LiteralPath (Join-Path $staging 'QuickTransfer.Desktop.exe') -Destination (Join-Path $staging 'QuickTransfer.exe')
 
