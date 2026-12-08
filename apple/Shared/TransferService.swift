@@ -45,6 +45,7 @@ final class TransferService: ObservableObject {
     let root: URL
     private var timer: Timer?
     private var bonjour: BonjourDiscovery?
+    private var shouldPublishBonjour = true
     private var hasStarted = false
     private var outgoingDrafts: [String:(String,[URL])] = [:]
     private var peerGraceTask: Task<Void, Never>?
@@ -127,10 +128,11 @@ final class TransferService: ObservableObject {
     func isPeerOnline(_ id: String) -> Bool {
         ready && peers.contains(where: { $0.id == id })
     }
-    func start(portOverride: UInt16? = nil) {
+    func start(portOverride: UInt16? = nil, publishBonjour: Bool = true) {
         guard !hasStarted else { return }
         guard error == nil else { return }
         hasStarted = true
+        shouldPublishBonjour = publishBonjour
         if !cachedPeers.isEmpty {
             schedulePeerGraceTimeout()
         }
@@ -659,7 +661,7 @@ final class TransferService: ObservableObject {
         case "ready":
             ready = true
             let port = (value["port"] as? NSNumber)?.uint16Value ?? settings.port
-            bonjour = BonjourDiscovery(alias:settings.alias,port:port) { [weak self] host, port in
+            bonjour = BonjourDiscovery(alias:settings.alias,port:port,publish:shouldPublishBonjour) { [weak self] host, port in
                 self?.command(["action":"probe","host":host,"port":port])
             }
             bonjour?.start()

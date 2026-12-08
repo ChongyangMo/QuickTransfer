@@ -5,14 +5,17 @@ import Darwin
 final class BonjourDiscovery: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
     private let alias: String
     private let port: UInt16
+    private let shouldPublish: Bool
     private let discovered: (String,UInt16)->Void
     private let browser = NetServiceBrowser()
     private var publisher: NetService?
     private var services: [NetService] = []
-    init(alias:String,port:UInt16,discovered:@escaping(String,UInt16)->Void) { self.alias=alias;self.port=port;self.discovered=discovered }
+    init(alias:String,port:UInt16,publish:Bool=true,discovered:@escaping(String,UInt16)->Void) { self.alias=alias;self.port=port;self.shouldPublish=publish;self.discovered=discovered }
     func start() {
-        let publisher=NetService(domain:"local.",type:"_quicktransfer._tcp.",name:alias,port:Int32(port))
-        publisher.delegate=self; publisher.publish(); self.publisher=publisher
+        if shouldPublish {
+            let publisher=NetService(domain:"local.",type:"_quicktransfer._tcp.",name:alias,port:Int32(port))
+            publisher.delegate=self; publisher.publish(); self.publisher=publisher
+        }
         browser.delegate=self; browser.searchForServices(ofType:"_quicktransfer._tcp.",inDomain:"local.")
     }
     func stop() { browser.stop();publisher?.stop();services.forEach{$0.stop()};services=[] }

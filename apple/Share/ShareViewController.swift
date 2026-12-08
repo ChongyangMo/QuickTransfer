@@ -58,7 +58,7 @@ final class ShareViewController:UIViewController {
                 }
             } else { service.error="不支持此分享内容";return }
         }
-        group.notify(queue:.main) { if service.error==nil { service.start(portOverride:0) } }
+        group.notify(queue:.main) { if service.error==nil { service.start(portOverride:0,publishBonjour:false) } }
     }
 
     private func preferredMediaType(for provider:NSItemProvider) -> String? {
