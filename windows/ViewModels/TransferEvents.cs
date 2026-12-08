@@ -31,7 +31,9 @@ public sealed partial class MainViewModel
                 ready = true;
                 Status = "";
                 UpdateCommands();
-                Ready?.Invoke((int)Number(value, "port"));
+                var readyPort = (int)Number(value, "port");
+                Ready?.Invoke(readyPort);
+                TriggerLanScan(readyPort > 0 ? readyPort : Settings.Port);
                 break;
             case "devices":
                 ReconcileDevices(value.GetProperty("devices"));

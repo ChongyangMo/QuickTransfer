@@ -18,6 +18,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private readonly TransferCore core;
     private readonly ReceivedFileStore receivedFiles;
     private readonly GalleryFileWatcher fileWatcher;
+    private readonly LanPeerScanner lanScanner = new();
     private readonly HashSet<string> pinnedPaths;
     private readonly HashSet<string> lastLivePeerIds = new(StringComparer.Ordinal);
     private CancellationTokenSource? toastCts;
@@ -88,6 +89,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
             if (ready)
             {
                 core.Send(new { action = "refresh" });
+                TriggerLanScan(Settings.Port);
                 ShowToast("正在刷新设备");
             }
             else Restart();
@@ -256,6 +258,15 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         core.Send(new { action = "probe", host, port });
         ShowToast($"正在连接 {host}");
     });
+
+    private void TriggerLanScan(int port)
+    {
+        lanScanner.ScanInBackground(port, (host, targetPort) =>
+        {
+            try { core.Send(new { action = "probe", host, port = targetPort }); }
+            catch { }
+        });
+    }
     public void Answer(string id, bool accept, bool remember) => Run(() => core.Send(new { action = accept ? "accept" : "decline", id, remember }));
     public void Restart()
     {
